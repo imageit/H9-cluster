@@ -8,6 +8,10 @@ import android.content.Context;
 import android.os.Bundle;
 
 import net.adminrunet.h9cluster.skins.SkinRegistry;
+import net.adminrunet.h9cluster.skins.SkinSettings;
+import net.adminrunet.h9cluster.skins.horizon.HorizonSettingsProvider;
+
+import java.util.Collections;
 
 import java.lang.reflect.Field;
 
@@ -55,6 +59,35 @@ public final class SettingsLanguageDraftTest {
             Context context = RuntimeEnvironment.getApplication();
             assertTrue("Nothing was saved to preferences",
                     SkinPreferences.isGearNumberVisible(context));
+        } finally {
+            second.destroy();
+        }
+    }
+
+    @Test
+    public void draftsOfOtherThemesSurviveTheRebuild() throws Exception {
+        ActivityController<SettingsActivity> first =
+                Robolectric.buildActivity(SettingsActivity.class).setup();
+        Bundle state = new Bundle();
+        try {
+            SkinSettingsSession session = session(first.get());
+            // Swap the Horizon gauges, then move to Simple without saving.
+            session.updateSettings(SkinSettings.fromValues(Collections.singletonMap(
+                    HorizonSettingsProvider.SWAP_PRIMARY_GAUGES, true)));
+            session.selectSkin(SkinRegistry.SIMPLE);
+            first.saveInstanceState(state);
+        } finally {
+            first.pause().stop().destroy();
+        }
+
+        ActivityController<SettingsActivity> second =
+                Robolectric.buildActivity(SettingsActivity.class).create(state);
+        try {
+            SkinSettingsSession session = session(second.get());
+            assertEquals(SkinRegistry.SIMPLE, session.snapshot().skinId);
+            session.selectSkin(SkinRegistry.HORIZON);
+            assertTrue(session.snapshot().settings.getBoolean(
+                    HorizonSettingsProvider.SWAP_PRIMARY_GAUGES, false));
         } finally {
             second.destroy();
         }

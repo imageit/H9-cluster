@@ -17,6 +17,7 @@ public final class SettingsActivity extends Activity {
     private static final String STATE_HAS_DRAFT = "draft_present";
     private static final String STATE_DRAFT_SKIN = "draft_skin";
     private static final String STATE_DRAFT_SETTINGS = "draft_settings";
+    private static final String STATE_ALL_DRAFTS = "draft_all_skins";
     private static final String STATE_DRAFT_SPEED_MODE = "draft_speed_mode";
     private static final String STATE_DRAFT_FUEL_CAPACITY = "draft_fuel_capacity";
     private static final String STATE_DRAFT_GEAR_VISIBLE = "draft_gear_visible";
@@ -176,6 +177,15 @@ public final class SettingsActivity extends Activity {
         outState.putBundle(
                 STATE_DRAFT_SETTINGS,
                 SkinSettingsTransport.toBundle(draft.settings));
+        // Every theme keeps its own unsaved draft, not just the one on screen.
+        Bundle allDrafts = new Bundle();
+        for (Map.Entry<String, SkinSettings> entry
+                : session.drafts().entrySet()) {
+            allDrafts.putBundle(
+                    entry.getKey(),
+                    SkinSettingsTransport.toBundle(entry.getValue()));
+        }
+        outState.putBundle(STATE_ALL_DRAFTS, allDrafts);
         outState.putString(STATE_DRAFT_SPEED_MODE, draft.speedDisplayMode.key());
         outState.putInt(STATE_DRAFT_FUEL_CAPACITY, draft.fuelTankCapacityLiters);
         outState.putBoolean(STATE_DRAFT_GEAR_VISIBLE, draft.gearNumberVisible);
@@ -187,6 +197,15 @@ public final class SettingsActivity extends Activity {
         if (state == null || !state.getBoolean(STATE_HAS_DRAFT, false)) {
             return;
         }
+        Bundle allDrafts = state.getBundle(STATE_ALL_DRAFTS);
+        if (allDrafts != null) {
+            for (String skinId : allDrafts.keySet()) {
+                session.selectSkin(skinId);
+                session.updateSettings(SkinSettingsTransport.fromBundle(
+                        allDrafts.getBundle(skinId)));
+            }
+        }
+        // The theme on screen is selected last so it stays the active one.
         session.selectSkin(state.getString(STATE_DRAFT_SKIN));
         Bundle settings = state.getBundle(STATE_DRAFT_SETTINGS);
         if (settings != null) {
